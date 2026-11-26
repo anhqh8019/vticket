@@ -1,6 +1,6 @@
 // Remember navigation only, never credentials or authentication state.
 const key = "vticket-staff-page";
-const pages = new Set(["orders", "counter", "checkin", "manage", "monthly"]);
+const pages = new Set(["orders", "counter", "checkin", "manage", "monthly", "reports"]);
 export function rememberStaffPage(page, storage) {
   if (!pages.has(page)) return;
   try { (storage ?? globalThis.sessionStorage)?.setItem(key, page); } catch { /* Storage may be disabled. */ }
@@ -8,7 +8,7 @@ export function rememberStaffPage(page, storage) {
 export function restoredStaffPage(user, storage) {
   let page;
   try { page = (storage ?? globalThis.sessionStorage)?.getItem(key); } catch { /* Use default page. */ }
-  if (!pages.has(page) || (page === "manage" && !user.roles.includes("ROLE_ADMIN"))) return "orders";
+  if (!pages.has(page) || (["manage", "reports"].includes(page) && !user.roles.includes("ROLE_ADMIN"))) return "orders";
   return page;
 }
 export function forgetStaffPage(storage) {

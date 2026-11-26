@@ -321,3 +321,13 @@ Thẻ tháng bắt buộc số điện thoại khi mua (vé lượt thông thư�
 Màn hình **Kiểm soát vé** nhận cả QR vé lượt và thẻ tháng. Thẻ tháng chỉ mở thông tin/xác nhận cấp vé, chưa trừ lượt khi quét; vé lượt vẫn check-in trên VTicket. Việc mở cổng/đánh dấu sử dụng bên Smile vẫn do hệ thống cổng Smile xử lý.
 
 PDF thẻ tháng giữ khổ A5, luôn 1 trang: QR ở giữa như bố cục ban đầu, các ngày đăng ký gom theo tháng/năm, mỗi tháng 1 dòng, hướng dẫn nằm ngay dưới lịch; giữ đầy đủ ngày và QR trên cùng trang. Tuần trống không có ngày đăng ký không bắt buộc thêm lượt. Quy tắc mỗi tuần áp dụng khi tạo đơn mới, không sửa lịch thẻ đã bán.
+
+### Báo cáo kết quả kinh doanh
+
+Quản trị viên mở **Báo cáo**, chọn kỳ tối đa 367 ngày, kênh Online/Tại quầy và tài khoản bán (khớp chính xác). Báo cáo và CSV lấy đầy đủ đơn `PAID` theo `paid_at` trong múi giờ Asia/Ho_Chi_Minh, gồm cả ngày cuối kỳ; không dùng danh sách 200 đơn gần nhất. Đơn PAID cũ không có `paid_at` không được tự suy đoán ngày thanh toán.
+
+Các bảng: theo ngày, sản phẩm/hạng thẻ tháng, kênh, phương thức thanh toán và tài khoản bán. Doanh thu bằng tổng tiền đơn sau giảm giá; chưa phản ánh chi phí, lợi nhuận hoặc hoàn tiền ngoài hệ thống. Chiết khấu phân bổ theo giá trị dòng, làm tròn VND và chuyển phần dư vào dòng cuối để các bảng khớp tổng. Số lượng sản phẩm là số lượng mua trên dòng đơn, không phải lượt sử dụng hay số vé tặng. Số đơn giữa các nhóm sản phẩm không cộng dồn vì một đơn có nhiều sản phẩm.
+
+Doanh thu thẻ tháng chỉ ghi một lần lúc thanh toán; đơn cấp lượt `MONTHLY_PASS` được đếm riêng và loại khỏi số đơn bán/doanh thu. Lượt cấp được lọc theo ngày thanh toán của đơn cấp lượt và tài khoản thực hiện. Không suy diễn số lượt qua cổng Smile từ dữ liệu này. Đơn test còn `PAID` vẫn có trong báo cáo cho đến khi được dọn.
+
+Cập nhật cả backend và frontend; Flyway tự tạo chỉ mục `ix_bookings_report_paid` bằng migration V17. Xuất CSV UTF-8 BOM mở bằng Excel, áp dụng đúng bộ lọc của báo cáo đang hiển thị.

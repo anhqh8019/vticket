@@ -8,6 +8,7 @@ import { rememberStaffPage, restoredStaffPage, forgetStaffPage } from "./auth-na
 import "./style.css";
 import { createQrAutoSubmit } from "./qr-auto-submit.js";
 import Monthly, { MonthlyCard } from "./monthly.jsx";
+import BusinessReport from "./business-report.jsx";
 function Field({ label, ...props }) {
   return (
     <label className="field">
@@ -157,6 +158,7 @@ function App() {
               <button onClick={() => go("monthly")}>Vé tháng</button>
               <button onClick={() => go("checkin")}>Kiểm soát vé</button>
               <button onClick={() => go("orders")}>Đơn hàng</button>
+              {admin && <button onClick={() => go("reports")}>Báo cáo</button>}
               {admin && <button onClick={() => go("manage")}>Quản trị</button>}
               <button
                 disabled={busy}
@@ -255,6 +257,7 @@ function App() {
         {page === "orders" && user && (
           <Orders run={run} busy={busy} open={open} />
         )}
+        {page === "reports" && admin && <BusinessReport run={run} busy={busy} />}
         {page === "manage" && admin && (
           <Manage run={run} busy={busy} refreshCatalog={loadCatalog} />
         )}
