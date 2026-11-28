@@ -16,21 +16,26 @@ public class BatchReportController {
  private final JdbcTemplate db;
  public BatchReportController(JdbcTemplate db){this.db=db;}
  private static final ZoneId ZONE=ZoneId.of("Asia/Ho_Chi_Minh");
- public record Filter(LocalDate from,LocalDate to,String channel,String seller,String voucher,String batchId){}
+ public record Filter(LocalDate from,LocalDate to,String channel,String seller,String voucher,String batchId,boolean allHistory){
+  public Filter(LocalDate from,LocalDate to,String channel,String seller,String voucher,String batchId){this(from,to,channel,seller,voucher,batchId,false);}
+ }
  public record Batch(String id,String code,String productName,LocalDate validFrom,LocalDate validUntil,boolean active,long total,long available,long reserved,long issued,long used,long periodTickets,long periodOrders,long comboTickets,long voucherTickets,long monthlyTickets,long unknownTickets){}
  public record Group(String batchId,String batchCode,String origin,String attribution,String voucher,int discountPercent,String channel,long tickets,long orders){}
  public record Combo(long id,String code,String name,boolean active){}
- public record Detail(String ticketCode,String serial,String barcode,String orderId,OffsetDateTime paidAt,LocalDate visitDate,String origin,String attribution,String voucher,int discountPercent,String channel,String seller,boolean child,OffsetDateTime checkedInAt){}
+ public record Detail(String ticketCode,String serial,String barcode,String orderId,OffsetDateTime paidAt,LocalDate visitDate,String origin,String attribution,String voucher,int discountPercent,String channel,String seller,boolean child,OffsetDateTime checkedInAt,OffsetDateTime soldAt,String orderStatus,boolean hasTicket){}
  public record Report(Filter filter,List<Batch> batches,List<Group> groups){}
- public record Page(Filter filter,String batchCode,List<Combo> configuredCombos,long total,int page,List<Detail> tickets){}
+ public record Page(Filter filter,String batchCode,List<Combo> configuredCombos,long total,int page,List<Detail> tickets,long issuedInBatch,long missingTicketRecords){}
  private static String text(String s){return s==null?"":s;}
  private record Query(String cte,List<Object> args){}
  private Query query(Filter f){
-  if(f.from.isAfter(f.to)||ChronoUnit.DAYS.between(f.from,f.to)>366)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chọn kỳ tối đa 367 ngày, ngày bắt đầu không sau ngày kết thúc");
+  if(!f.allHistory&&(f.from.isAfter(f.to)||ChronoUnit.DAYS.between(f.from,f.to)>366))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chọn kỳ tối đa 367 ngày, ngày bắt đầu không sau ngày kết thúc");
   if(!f.channel.isEmpty()&&!Set.of("ONLINE","COUNTER").contains(f.channel))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Kênh bán không hợp lệ");
   if(f.seller.length()>100||f.voucher.length()>64||f.batchId.length()>36)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Bộ lọc quá dài");
-  var args=new ArrayList<Object>();args.add(f.from.atStartOfDay(ZONE).toOffsetDateTime());args.add(f.to.plusDays(1).atStartOfDay(ZONE).toOffsetDateTime());
-  String where=" WHERE b.status='PAID' AND b.paid_at>=? AND b.paid_at<?";
+  var args=new ArrayList<Object>();
+  if(f.allHistory&&f.batchId.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chọn một lô để xem toàn bộ lịch sử");
+  String where;
+  if(f.allHistory){where=" WHERE s.state IN ('SOLD','USED')";}
+  else {where=" WHERE b.status='PAID' AND b.paid_at>=? AND b.paid_at<?";args.add(f.from.atStartOfDay(ZONE).toOffsetDateTime());args.add(f.to.plusDays(1).atStartOfDay(ZONE).toOffsetDateTime());}
   if(!f.channel.isEmpty()){where+=" AND b.channel=?";args.add(f.channel);}
   if(!f.seller.isBlank()){where+=" AND b.sold_by=?";args.add(f.seller.strip());}
   if(!f.voucher.isBlank()){where+=" AND b.voucher_code=?";args.add(f.voucher.strip());}
@@ -41,10 +46,11 @@ public class BatchReportController {
     FROM booking_lines WHERE kind IN ('TICKET','COMBO')
     GROUP BY booking_id,COALESCE(ticket_product_id,product_id),child
    ), facts AS (
-    SELECT bt.id AS batch_id,bt.code AS batch_code,t.ticket_code,t.smile_serial,t.smile_barcode,b.id AS order_id,b.paid_at,t.visit_date,
-     CASE WHEN b.payment_method='MONTHLY_PASS' THEN N'Thẻ tháng'
+    SELECT bt.id AS batch_id,bt.code AS batch_code,COALESCE(t.ticket_code,s.code) AS ticket_code,COALESCE(t.smile_serial,s.smile_serial) AS smile_serial,COALESCE(t.smile_barcode,s.smile_barcode) AS smile_barcode,COALESCE(b.id,s.sold_order_id) AS order_id,b.paid_at,COALESCE(t.visit_date,b.visit_date) AS visit_date,
+     s.sold_at,b.status AS order_status,CASE WHEN t.id IS NULL THEN 0 ELSE 1 END AS has_ticket,
+     CASE WHEN t.id IS NULL THEN N'Thiếu bản ghi vé' WHEN b.payment_method='MONTHLY_PASS' THEN N'Thẻ tháng'
       WHEN l.kind='COMBO' THEN CONCAT('Combo: ',l.name,' [#',CAST(l.product_id AS VARCHAR(30)),']') WHEN l.kind='TICKET' THEN CONCAT(N'Vé lẻ: ',l.name,' [#',CAST(l.product_id AS VARCHAR(30)),']') ELSE N'Chưa xác định dòng bán' END AS origin,
-     CASE WHEN b.payment_method='MONTHLY_PASS' THEN 'MONTHLY_PASS' WHEN l.id IS NULL THEN 'UNKNOWN' WHEN t.booking_line_id IS NOT NULL THEN 'EXACT' ELSE 'LEGACY_SINGLE' END AS attribution,
+     CASE WHEN t.id IS NULL THEN 'MISSING_TICKET' WHEN b.payment_method='MONTHLY_PASS' THEN 'MONTHLY_PASS' WHEN l.id IS NULL THEN 'UNKNOWN' WHEN t.booking_line_id IS NOT NULL THEN 'EXACT' ELSE 'LEGACY_SINGLE' END AS attribution,
      CASE WHEN l.kind='COMBO' AND (b.payment_method IS NULL OR b.payment_method<>'MONTHLY_PASS') THEN 1 ELSE 0 END AS is_combo,
      CASE WHEN b.payment_method='MONTHLY_PASS' THEN 1 ELSE 0 END AS is_monthly,
      COALESCE(b.voucher_code,'') AS voucher,b.discount_percent,b.channel,COALESCE(b.sold_by,'') AS seller,t.child,t.checked_in_at
@@ -52,6 +58,9 @@ public class BatchReportController {
     LEFT JOIN candidates c ON c.booking_id=b.id AND c.product_id=s.product_id AND c.child=t.child AND c.matches=1
     LEFT JOIN booking_lines l ON l.id=COALESCE(t.booking_line_id,c.line_id) AND l.booking_id=b.id
    """+where+" ) ";
+  if(f.allHistory)cte=cte.replace(
+   "FROM tickets t JOIN ticket_stock s ON s.id=t.stock_id JOIN ticket_batches bt ON bt.id=s.batch_id JOIN bookings b ON b.id=t.booking_id",
+   "FROM ticket_stock s JOIN ticket_batches bt ON bt.id=s.batch_id LEFT JOIN tickets t ON t.stock_id=s.id LEFT JOIN bookings b ON b.id=COALESCE(t.booking_id,s.sold_order_id)");
   return new Query(cte,args);
  }
  @GetMapping
@@ -72,16 +81,19 @@ public class BatchReportController {
   return new Report(f,batches,groups);
  }
  @GetMapping("/{id}/tickets")
- public Page tickets(@PathVariable String id,@RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam(defaultValue="") String channel,@RequestParam(defaultValue="") String seller,@RequestParam(defaultValue="") String voucher,@RequestParam(defaultValue="0") int page){
+ public Page tickets(@PathVariable String id,@RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam(defaultValue="") String channel,@RequestParam(defaultValue="") String seller,@RequestParam(defaultValue="") String voucher,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="false") boolean allHistory){
   if(page<0||page>1000000)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Trang không hợp lệ");
-  var f=new Filter(from,to,channel,seller,voucher,id);var q=query(f);
+  var f=allHistory?new Filter(from,to,"","","",id,true):new Filter(from,to,channel,seller,voucher,id);var q=query(f);
   var codes=db.query("SELECT code FROM ticket_batches WHERE id=?",(rs,i)->rs.getString(1),id);if(codes.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy lô vé");
   var combos=db.query("SELECT p.id,p.code,p.name,p.active FROM products p JOIN ticket_batches bt ON bt.product_id=p.combo_ticket_id WHERE bt.id=? AND p.kind='COMBO' ORDER BY p.code",(rs,i)->new Combo(rs.getLong("id"),rs.getString("code"),rs.getString("name"),rs.getBoolean("active")),id);
   long total=db.queryForObject(q.cte+"SELECT COUNT(*) FROM facts",Long.class,q.args.toArray());
   var args=new ArrayList<>(q.args);args.add(page*100);args.add(100);
-  var rows=db.query(q.cte+"SELECT * FROM facts ORDER BY paid_at DESC,order_id,ticket_code OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",(rs,i)->new Detail(rs.getString("ticket_code"),text(rs.getString("smile_serial")),text(rs.getString("smile_barcode")),rs.getString("order_id"),rs.getObject("paid_at",OffsetDateTime.class),rs.getObject("visit_date",LocalDate.class),rs.getString("origin"),rs.getString("attribution"),rs.getString("voucher"),rs.getInt("discount_percent"),rs.getString("channel"),rs.getString("seller"),rs.getBoolean("child"),rs.getObject("checked_in_at",OffsetDateTime.class)),args.toArray());
-  return new Page(f,codes.getFirst(),combos,total,page,rows);
+  var rows=db.query(q.cte+"SELECT * FROM facts ORDER BY paid_at DESC,order_id,ticket_code OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",(rs,i)->new Detail(rs.getString("ticket_code"),text(rs.getString("smile_serial")),text(rs.getString("smile_barcode")),rs.getString("order_id"),rs.getObject("paid_at",OffsetDateTime.class),rs.getObject("visit_date",LocalDate.class),rs.getString("origin"),rs.getString("attribution"),rs.getString("voucher"),rs.getInt("discount_percent"),rs.getString("channel"),rs.getString("seller"),rs.getBoolean("child"),rs.getObject("checked_in_at",OffsetDateTime.class),rs.getObject("sold_at",OffsetDateTime.class),text(rs.getString("order_status")),rs.getBoolean("has_ticket")),args.toArray());
+  long issued=db.queryForObject("SELECT COUNT(*) FROM ticket_stock WHERE batch_id=? AND state IN ('SOLD','USED')",Long.class,id);
+  long missing=db.queryForObject("SELECT COUNT(*) FROM ticket_stock s LEFT JOIN tickets t ON t.stock_id=s.id WHERE s.batch_id=? AND s.state IN ('SOLD','USED') AND t.id IS NULL",Long.class,id);
+  return new Page(f,codes.getFirst(),combos,total,page,rows,issued,missing);
  }
+ public Page tickets(String id,LocalDate from,LocalDate to,String channel,String seller,String voucher,int page){return tickets(id,from,to,channel,seller,voucher,page,false);}
  @GetMapping(value="/export",produces="text/csv;charset=UTF-8")
  public ResponseEntity<String> export(@RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam(defaultValue="") String channel,@RequestParam(defaultValue="") String seller,@RequestParam(defaultValue="") String voucher,@RequestParam(defaultValue="") String batchId){
   var r=report(from,to,channel,seller,voucher,batchId);var csv=new StringBuilder("\uFEFFBáo cáo lô vé,").append(from).append(',').append(to).append("\r\nKênh,").append(cell(channel)).append(",Tài khoản,").append(cell(seller)).append(",Voucher,").append(cell(voucher)).append("\r\n");
@@ -92,18 +104,20 @@ public class BatchReportController {
   return ResponseEntity.ok().header("Cache-Control","no-store").header("Content-Disposition","attachment; filename=batch-report-"+from+"-"+to+".csv").body(csv.toString());
  }
  @GetMapping(value="/{id}/tickets/export",produces="text/csv;charset=UTF-8")
- public ResponseEntity<String> exportTickets(@PathVariable String id,@RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam(defaultValue="") String channel,@RequestParam(defaultValue="") String seller,@RequestParam(defaultValue="") String voucher){
-  var f=new Filter(from,to,channel,seller,voucher,id);var q=query(f);
+ public ResponseEntity<String> exportTickets(@PathVariable String id,@RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam(defaultValue="") String channel,@RequestParam(defaultValue="") String seller,@RequestParam(defaultValue="") String voucher,@RequestParam(defaultValue="false") boolean allHistory){
+  var f=allHistory?new Filter(from,to,"","","",id,true):new Filter(from,to,channel,seller,voucher,id);var q=query(f);
   if(db.queryForObject("SELECT COUNT(*) FROM ticket_batches WHERE id=?",Long.class,id)==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy lô vé");
-  var csv=new StringBuilder("\uFEFFChi tiết vé theo lô,").append(from).append(',').append(to).append("\r\nKênh,").append(cell(channel)).append(",Tài khoản,").append(cell(seller)).append(",Voucher,").append(cell(voucher)).append("\r\nLô,Mã vé,Seri,Barcode,Đơn,Thanh toán giờ Việt Nam,Ngày dùng,Nguồn bán,Cách xác định,Voucher,Giảm phần trăm,Kênh,Tài khoản,Trẻ em,Check-in VTicket giờ Việt Nam\r\n");
+  var csv=new StringBuilder("\uFEFFChi tiết vé theo lô,").append(allHistory?"Toàn bộ lịch sử":from).append(',').append(allHistory?"Không áp bộ lọc kỳ/kênh/nhân viên/voucher":to).append("\r\nKênh,").append(cell(f.channel)).append(",Tài khoản,").append(cell(f.seller)).append(",Voucher,").append(cell(f.voucher)).append("\r\nLô,Mã vé,Seri,Barcode,Đơn,Thanh toán giờ Việt Nam,Ngày dùng,Nguồn bán,Cách xác định,Voucher,Giảm phần trăm,Kênh,Tài khoản,Trẻ em,Check-in VTicket giờ Việt Nam,Xuất kho giờ Việt Nam,Trạng thái đơn,Có bản ghi vé\r\n");
   db.query(q.cte+"SELECT * FROM facts ORDER BY paid_at DESC,order_id,ticket_code",(org.springframework.jdbc.core.RowCallbackHandler)rs->{
    for(String column:List.of("batch_code","ticket_code","smile_serial","smile_barcode","order_id"))csv.append(cell(rs.getString(column))).append(',');
-   csv.append(cell(rs.getObject("paid_at",OffsetDateTime.class).atZoneSameInstant(ZONE).toOffsetDateTime().toString())).append(',').append(rs.getObject("visit_date",LocalDate.class)).append(',');
+   csv.append(cell(localTime(rs.getObject("paid_at",OffsetDateTime.class)))).append(',').append(cell(rs.getObject("visit_date",LocalDate.class)==null?"":rs.getObject("visit_date",LocalDate.class).toString())).append(',');
    for(String column:List.of("origin","attribution","voucher"))csv.append(cell(rs.getString(column))).append(',');
-   csv.append(rs.getInt("discount_percent")).append(',').append(cell(rs.getString("channel"))).append(',').append(cell(rs.getString("seller"))).append(',').append(rs.getBoolean("child")?"Có":"Không").append(',');
-   var checked=rs.getObject("checked_in_at",OffsetDateTime.class);csv.append(cell(checked==null?"":checked.atZoneSameInstant(ZONE).toOffsetDateTime().toString())).append("\r\n");
+   csv.append(rs.getInt("discount_percent")).append(',').append(cell(rs.getString("channel"))).append(',').append(cell(rs.getString("seller"))).append(',').append(!rs.getBoolean("has_ticket")?"Không xác định":rs.getBoolean("child")?"Có":"Không").append(',');
+   var checked=rs.getObject("checked_in_at",OffsetDateTime.class);csv.append(cell(checked==null?"":checked.atZoneSameInstant(ZONE).toOffsetDateTime().toString())).append(',').append(cell(localTime(rs.getObject("sold_at",OffsetDateTime.class)))).append(',').append(cell(rs.getString("order_status"))).append(',').append(rs.getBoolean("has_ticket")?"Có":"Không").append("\r\n");
   },q.args.toArray());
   return ResponseEntity.ok().header("Cache-Control","no-store").header("Content-Disposition","attachment; filename=batch-tickets-"+id+".csv").body(csv.toString());
  }
+ public ResponseEntity<String> exportTickets(String id,LocalDate from,LocalDate to,String channel,String seller,String voucher){return exportTickets(id,from,to,channel,seller,voucher,false);}
+ private static String localTime(OffsetDateTime time){return time==null?"":time.atZoneSameInstant(ZONE).toOffsetDateTime().toString();}
  private static String cell(String s){return BusinessReportController.cell(s==null||s.isEmpty()?"—":s);}
 }
