@@ -43,7 +43,7 @@ public class BatchReportController {
    ), facts AS (
     SELECT bt.id AS batch_id,bt.code AS batch_code,t.ticket_code,t.smile_serial,t.smile_barcode,b.id AS order_id,b.paid_at,t.visit_date,
      CASE WHEN b.payment_method='MONTHLY_PASS' THEN N'Thẻ tháng'
-      WHEN l.kind='COMBO' THEN CONCAT('Combo: ',l.name) WHEN l.kind='TICKET' THEN CONCAT(N'Vé lẻ: ',l.name) ELSE N'Chưa xác định dòng bán' END AS origin,
+      WHEN l.kind='COMBO' THEN CONCAT('Combo: ',l.name,' [#',CAST(l.product_id AS VARCHAR(30)),']') WHEN l.kind='TICKET' THEN CONCAT(N'Vé lẻ: ',l.name,' [#',CAST(l.product_id AS VARCHAR(30)),']') ELSE N'Chưa xác định dòng bán' END AS origin,
      CASE WHEN b.payment_method='MONTHLY_PASS' THEN 'MONTHLY_PASS' WHEN l.id IS NULL THEN 'UNKNOWN' WHEN t.booking_line_id IS NOT NULL THEN 'EXACT' ELSE 'LEGACY_SINGLE' END AS attribution,
      CASE WHEN l.kind='COMBO' AND (b.payment_method IS NULL OR b.payment_method<>'MONTHLY_PASS') THEN 1 ELSE 0 END AS is_combo,
      CASE WHEN b.payment_method='MONTHLY_PASS' THEN 1 ELSE 0 END AS is_monthly,
