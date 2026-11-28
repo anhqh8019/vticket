@@ -28,7 +28,7 @@ class BatchReportIntegrationTest {
  Booking buy(Channel channel,String voucher,LineInput... lines){var b=service.create(new OrderInput("Test","0901234567","",day,voucher,List.of(lines)),channel,seller);service.pay(b.id,channel==Channel.COUNTER?"CASH":"VIETQR","test-ref",seller);return b;}
  BatchReportController.Batch row(BatchReportController.Report r){return r.batches().stream().filter(b->b.id().equals(batch.id)).findFirst().orElseThrow();}
  @Test void mixedCombosVoucherAndChannelsKeepExactTicketOrigins(){
-  var a=combo("Combo A");var c=combo("Combo B");var v=new Voucher();v.code="VG-"+UUID.randomUUID();v.customerName="Test";v.phone="0901234567";v.percentage=10;v.validFrom=Instant.now().minusSeconds(60);v.validUntil=Instant.now().plusSeconds(3600);vouchers.saveAndFlush(v);
+  var a=combo("Combo A");var c=combo("Combo B");var v=new Voucher();v.code="VG-"+UUID.randomUUID().toString().toUpperCase(Locale.ROOT);v.customerName="Test";v.phone="0901234567";v.percentage=10;v.validFrom=Instant.now().minusSeconds(60);v.validUntil=Instant.now().plusSeconds(3600);vouchers.saveAndFlush(v);
   var b=buy(Channel.COUNTER,v.code,new LineInput(base.id,2),new LineInput(a.id,2),new LineInput(c.id,2));
   buy(Channel.ONLINE,"",new LineInput(base.id,1));
   service.create(new OrderInput("Test","","",day,"",List.of(new LineInput(base.id,1))),Channel.COUNTER,seller);
