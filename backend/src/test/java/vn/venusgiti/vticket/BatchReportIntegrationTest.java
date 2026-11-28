@@ -48,6 +48,20 @@ class BatchReportIntegrationTest {
   buy(Channel.COUNTER,"",new LineInput(base.id,205));assertEquals(205,row(reports.report(day,day,"",seller,"",batch.id)).periodTickets());assertEquals(100,reports.tickets(batch.id,day,day,"",seller,"",0).tickets().size());assertEquals(100,reports.tickets(batch.id,day,day,"",seller,"",1).tickets().size());assertEquals(5,reports.tickets(batch.id,day,day,"",seller,"",2).tickets().size());
   var csv=reports.exportTickets(batch.id,day,day,"",seller,"").getBody();assertNotNull(csv);assertEquals(208,csv.lines().count());assertTrue(csv.startsWith("\uFEFF"));assertTrue(reports.export(day,day,"",seller,"",batch.id).getBody().contains(batch.code));
  }
+ @Test void allHistoryIncludesOutsidePeriodUndatedAndMissingTicketRecords(){
+  var old=buy(Channel.COUNTER,"",new LineInput(base.id,2));
+  db.update("UPDATE bookings SET paid_at=? WHERE id=?",day.minusYears(2).atStartOfDay(ZoneId.of("Asia/Ho_Chi_Minh")).toOffsetDateTime(),old.id);
+  var undated=buy(Channel.COUNTER,"",new LineInput(base.id,1));db.update("UPDATE bookings SET paid_at=NULL WHERE id=?",undated.id);
+  var orphan=buy(Channel.COUNTER,"",new LineInput(base.id,1));db.update("DELETE FROM tickets WHERE booking_id=?",orphan.id);
+  var removed=buy(Channel.COUNTER,"",new LineInput(base.id,1));db.update("DELETE FROM tickets WHERE booking_id=?",removed.id);db.update("UPDATE ticket_stock SET sold_order_id=NULL WHERE sold_order_id=?",removed.id);db.update("DELETE FROM booking_lines WHERE booking_id=?",removed.id);db.update("DELETE FROM bookings WHERE id=?",removed.id);
+  var cancelled=buy(Channel.COUNTER,"",new LineInput(base.id,1));db.update("UPDATE bookings SET status='CANCELLED' WHERE id=?",cancelled.id);
+  var scoped=reports.tickets(batch.id,day,day,"",seller,"",0);assertEquals(0,scoped.total());assertEquals(6,scoped.issuedInBatch());assertEquals(2,scoped.missingTicketRecords());
+  var all=reports.tickets(batch.id,day,day,"ONLINE","other-seller","other-voucher",0,true);assertEquals(6,all.total());assertTrue(all.filter().allHistory());assertEquals("",all.filter().channel());assertEquals("",all.filter().seller());assertEquals("",all.filter().voucher());
+  assertTrue(all.tickets().stream().anyMatch(t->undated.id.equals(t.orderId())&&t.paidAt()==null&&t.hasTicket()));
+  assertEquals(2,all.tickets().stream().filter(t->!t.hasTicket()&&t.attribution().equals("MISSING_TICKET")).count());
+  assertTrue(all.tickets().stream().anyMatch(t->t.orderId()==null&&!t.hasTicket()));assertTrue(all.tickets().stream().anyMatch(t->cancelled.id.equals(t.orderId())&&t.orderStatus().equals("CANCELLED")));
+  var csv=reports.exportTickets(batch.id,day,day,"ONLINE","other-seller","other-voucher",true).getBody();assertNotNull(csv);assertTrue(csv.contains("Toàn bộ lịch sử"));assertEquals(9,csv.lines().count());
+ }
  @Test void dateRangeAndRoleValidation()throws Exception{
   assertThrows(org.springframework.web.server.ResponseStatusException.class,()->reports.report(day,day.minusDays(1),"","","",""));assertThrows(org.springframework.web.server.ResponseStatusException.class,()->reports.tickets(batch.id,day,day,"","","",-1));
   String url="/api/admin/reports/batches?from="+day+"&to="+day;
