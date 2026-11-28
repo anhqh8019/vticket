@@ -851,3 +851,7 @@ a.button {
 .scan-form,.scan-result{min-width:0;}
 .scan-form h1{font-size:clamp(30px,3.5vw,44px);}
 @media(max-width:900px){.scan-layout{grid-template-columns:minmax(0,1fr);}.scan-result:empty{display:none;}}
+
+.batch-report .tablewrap{overflow-x:auto;}
+.batch-report td{max-width:240px;min-width:80px;overflow-wrap:anywhere;}
+.batch-report th{min-width:80px;}
