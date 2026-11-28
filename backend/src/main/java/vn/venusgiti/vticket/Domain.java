@@ -98,6 +98,7 @@ public final class Domain {
  }
  @Entity(name="Ticket") @Table(name="tickets")
  public static class Ticket {
+  public Long bookingLineId;
   @Column(nullable=false) public boolean child;
   @Id @Column(length=36) public String id;
   @Column(nullable=false,length=36) public String bookingId;

@@ -331,3 +331,13 @@ Các bảng: theo ngày, sản phẩm/hạng thẻ tháng, kênh, phương thứ
 Doanh thu thẻ tháng chỉ ghi một lần lúc thanh toán; đơn cấp lượt `MONTHLY_PASS` được đếm riêng và loại khỏi số đơn bán/doanh thu. Lượt cấp được lọc theo ngày thanh toán của đơn cấp lượt và tài khoản thực hiện. Không suy diễn số lượt qua cổng Smile từ dữ liệu này. Đơn test còn `PAID` vẫn có trong báo cáo cho đến khi được dọn.
 
 Cập nhật cả backend và frontend; Flyway tự tạo chỉ mục `ix_bookings_report_paid` bằng migration V17. Xuất CSV UTF-8 BOM mở bằng Excel, áp dụng đúng bộ lọc của báo cáo đang hiển thị.
+
+### Báo cáo theo lô / combo / voucher
+
+Trong **Báo cáo → Lô vé / Combo / Voucher**, chọn kỳ theo ngày thanh toán (giờ Việt Nam), kênh, tài khoản bán, mã voucher hoặc lô. Tổng hợp lấy tất cả lô, không giới hạn 200 lô. Kho hiện tại gồm còn kho/đang giữ/đã xuất/đã dùng, độc lập bộ lọc kỳ; số vé và số đơn trong kỳ chỉ lấy vé của đơn PAID trong kỳ. Vé tặng và vé cấp từ thẻ tháng đều được tính là vé đã xuất; không phải doanh thu bán thêm. Trạng thái dùng là trạng thái VTicket, chưa phải đối soát cổng Smile.
+
+Bảng giao nhau lô × nguồn vé/combo × voucher × kênh cho biết số vé và số đơn. Voucher lấy từ đơn (áp dụng toàn đơn), không suy ra một voucher chỉ giảm một vé cụ thể. Các cột combo/voucher/thẻ tháng có thể giao nhau; không cộng chúng thành tổng. Số đơn của nhiều lô cũng không cộng vì một đơn có thể lấy từ nhiều lô. Báo cáo này thống kê luân chuyển vé, không phân bổ doanh thu đơn vào lô.
+
+Migration V18 thêm `tickets.booking_line_id`, ghi khi cấp vé để xác định chính xác dòng vé/combo kể cả đơn có nhiều combo chung kho. Không backfill tùy đoán dữ liệu cũ: chỉ nhận diện từ một dòng cùng loại vé và nhóm tuổi duy nhất; nhiều dòng phù hợp hiển thị “Chưa xác định”. Đơn cấp từ thẻ tháng nhận diện riêng bằng phương thức MONTHLY_PASS. Không sửa hay gán lại vé cũ.
+
+**Xem từng vé** hiển thị mã vé, Seri/Barcode, đơn, ngày thanh toán/ngày dùng, nguồn combo/vé lẻ/thẻ tháng, voucher, kênh và tài khoản, check-in VTicket. Phân trang 100 vé, xuất CSV toàn bộ vé trong bộ lọc. Danh sách combo hiện tham chiếu loại vé của lô là cấu hình hiện tại, không phải bằng chứng đã lấy vé từ lô. Cả báo cáo tổng hợp và chi tiết có CSV UTF-8 BOM. Khi nhập CSV vào Excel, chọn kiểu văn bản cho cột mã/Barcode để giữ số 0 đầu của mã nhập từ Smile.

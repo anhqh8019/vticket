@@ -1,8 +1,9 @@
 import React,{useState,useEffect} from "react";
 import {api,money,today} from "./api";
+import BatchReport from "./batch-report.jsx";
 const names={ONLINE:"Online",COUNTER:"Tại quầy",CASH:"Tiền mặt",VIETQR:"VietQR",ZERO:"Đơn 0 đồng",guest:"Khách online"};
 function Table({title,rows,quantity=false}){return <section className="panel"><h2>{title}</h2><div className="tablewrap"><table><thead><tr><th>Nhóm</th><th>Số đơn</th>{quantity&&<th>Số lượng mua</th>}<th>Trước giảm giá</th><th>Giảm giá</th><th>Doanh thu</th></tr></thead><tbody>{rows.map(r=><tr key={r.name}><td>{names[r.name]||r.name}</td><td>{r.orders}</td>{quantity&&<td>{r.quantity}</td>}<td>{money(r.gross)}</td><td>{money(r.discount)}</td><td><b>{money(r.revenue)}</b></td></tr>)}{!rows.length&&<tr><td colSpan={quantity?6:5}>Không có dữ liệu trong kỳ.</td></tr>}</tbody></table></div></section>;}
-export default function BusinessReport({run,busy}){
+function RevenueReport({run,busy}){
  const [filter,F]=useState({from:today().slice(0,7)+"-01",to:today(),channel:"",seller:""}),[report,R]=useState(null);
  const load=()=>run(async()=>{R(await api("/admin/reports/business?"+new URLSearchParams(filter)));});
  useEffect(()=>{load();},[]);
@@ -16,3 +17,5 @@ export default function BusinessReport({run,busy}){
  <Table title="Doanh thu theo ngày" rows={report.daily}/><Table title="Theo sản phẩm / hạng thẻ tháng" rows={report.products} quantity/><div className="grid2"><Table title="Theo kênh bán" rows={report.channels}/><Table title="Theo thanh toán" rows={report.payments}/></div><Table title="Theo tài khoản bán" rows={report.sellers}/></>}
  </>;
 }
+
+export default function BusinessReport(props){const [tab,T]=useState("revenue");return <><div className="tabs"><button className={tab==="revenue"?"":"secondary"} onClick={()=>T("revenue")}>Doanh thu</button><button className={tab==="batches"?"":"secondary"} onClick={()=>T("batches")}>Lô vé / Combo / Voucher</button></div>{tab==="revenue"?<RevenueReport {...props}/>:<><h1>Báo cáo theo lô vé</h1><BatchReport {...props}/></>}</>;}
