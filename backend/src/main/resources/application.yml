@@ -67,6 +67,14 @@ app:
     clerk-id: ${SMILE_CLERK_ID:}
     code-mapping: ${SMILE_CODE_MAPPING:FIELD_NAMES}
     worker-enabled: ${SMILE_WORKER_ENABLED:true}
+  vietinbank:
+    enabled: ${VIETINBANK_ENABLED:false}
+    provider-id: ${VIETINBANK_PROVIDER_ID:}
+    receiving-account: ${VIETINBANK_RECEIVING_ACCOUNT:}
+    account-name: ${VIETINBANK_ACCOUNT_NAME:}
+    credit-types: ${VIETINBANK_CREDIT_TYPES:C}
+    bank-public-key-file: ${VIETINBANK_BANK_PUBLIC_KEY_FILE:}
+    partner-private-key-file: ${VIETINBANK_PARTNER_PRIVATE_KEY_FILE:}
   vietqr:
     enabled: ${VIETQR_ENABLED:false}
     client:

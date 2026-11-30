@@ -1,3 +1,4 @@
+import { transferProvider, isBankTransfer } from "./payment-provider.js";
 import { priceForDate, dayType } from "./combo-pricing.js";
 import { comboQuantityError, comboTicketCount } from "./combo.js";
 import { parseSmileCodes } from "./smile-import.js";
@@ -135,7 +136,7 @@ function App() {
   return (
     <>
       <div className="notice">
-        {config.vietqrEnabled && config.vietqrEnvironment === "sandbox"
+        {!config.vietinbankEnabled && config.vietqrEnabled && config.vietqrEnvironment === "sandbox"
           ? "VIETQR SANDBOX · Môi trường kiểm thử kết nối"
           : "VENUSGITI · VÉ ĐIỆN TỬ & TRẢI NGHIỆM NGHỈ DƯỠNG"}
       </div>
@@ -610,6 +611,7 @@ function Lookup({ open, busy }) {
 }
 function OrderView({ d, config, run, busy, refresh, staff, onUpdated }) {
   const { order: b, tickets, payment, emailDelivery } = d;
+  const bank=transferProvider(b,config);
   const [pollError, setPollError] = useState(false);
   const expired = Date.parse(b.expiresAt) <= Date.now();
   useEffect(() => {
@@ -843,10 +845,10 @@ function OrderView({ d, config, run, busy, refresh, staff, onUpdated }) {
                 <>
                   {payment?.state === "READY" ? (
                     <div className="payment-qr">
-                      <h3>Chuyển khoản bằng VietQR</h3>
+                      <h3>Chuyển khoản bằng {bank.label}</h3>
                       <img
-                        src={`/api/public/orders/${b.accessToken}/vietqr/image`}
-                        alt="QR thanh toán do VietQR cung cấp"
+                        src={`/api/public/orders/${b.accessToken}/${bank.provider}/image`}
+                        alt={`QR chuyển khoản ${bank.label}`}
                         width="260"
                         height="260"
                       />
@@ -867,20 +869,20 @@ function OrderView({ d, config, run, busy, refresh, staff, onUpdated }) {
                       </p>
                       <p className="muted">
                         Quét QR và giữ nguyên số tiền, nội dung. Hệ thống tự xác
-                        nhận khi VietQR báo có; không cần bấm “đã chuyển tiền”.
+                        nhận khi {bank.label} báo có; không cần bấm “đã chuyển tiền”.
                       </p>
                     </div>
                   ) : payment?.state === "CREATING" ? (
-                    <p>Đang tạo VietQR, vui lòng chờ…</p>
+                    <p>Đang tạo QR, vui lòng chờ…</p>
                   ) : (
                     <>
                       <button
-                        disabled={busy || !config.vietqrEnabled}
+                        disabled={busy || !bank.enabled}
                         className="full"
                         onClick={() =>
                           run(async () => {
                             await api(
-                              `/public/orders/${b.accessToken}/vietqr`,
+                              `/public/orders/${b.accessToken}/${bank.provider}`,
                               { method: "POST" },
                             );
                             await refresh();
@@ -888,22 +890,22 @@ function OrderView({ d, config, run, busy, refresh, staff, onUpdated }) {
                         }
                       >
                         {payment?.state === "FAILED"
-                          ? "Thử tạo lại VietQR"
-                          : "Thanh toán chuyển khoản VietQR"}
+                          ? `Thử tạo lại QR ${bank.label}`
+                          : `Thanh toán chuyển khoản ${bank.label}`}
                       </button>
                       {payment?.message && (
                         <p className="alert">{payment.message}</p>
                       )}
-                      {!config.vietqrEnabled && (
+                      {!bank.enabled && (
                         <p className="muted">
-                          VietQR chưa được cấu hình. Vui lòng liên hệ quầy.
+                          {bank.label} chưa được cấu hình. Vui lòng liên hệ quầy.
                         </p>
                       )}
                     </>
                   )}
                   {staff &&
                     b.channel === "COUNTER" &&
-                    b.paymentMethod !== "VIETQR" && (
+                    !isBankTransfer(b.paymentMethod) && (
                       <button
                         disabled={busy}
                         className="secondary full"
@@ -926,9 +928,9 @@ function OrderView({ d, config, run, busy, refresh, staff, onUpdated }) {
                     )}
                   {staff &&
                     b.channel === "COUNTER" &&
-                    b.paymentMethod === "VIETQR" && (
+                    isBankTransfer(b.paymentMethod) && (
                       <p className="muted">
-                        Đơn đang chọn VietQR. Nếu cần đổi sang tiền mặt, hủy đơn
+                        Đơn đang chọn chuyển khoản. Nếu cần đổi sang tiền mặt, hủy đơn
                         chưa thanh toán và tạo lại.
                       </p>
                     )}
@@ -960,7 +962,9 @@ function OrderView({ d, config, run, busy, refresh, staff, onUpdated }) {
               Đã thanh toán ·{" "}
               {b.paymentMethod === "AGENCY_PASS" ? "Đại lý đã thanh toán trước · Không thu thêm tiền vé" : b.paymentMethod === "AGENCY_PREPAID" ? "Thanh toán trước lô đại lý" : b.paymentMethod === "CASH"
                 ? "Tiền mặt"
-                : b.paymentMethod === "VIETQR"
+                : b.paymentMethod === "VIETINBANK"
+                  ? "Chuyển khoản VietinBank"
+                  : b.paymentMethod === "VIETQR"
                   ? "Chuyển khoản VietQR"
                   : b.paymentMethod === "DEMO"
                     ? "Giao dịch thử nghiệm cũ"
@@ -1110,7 +1114,7 @@ function Orders({ run, busy, open }) {
                       </button>
                       {b.status === "PENDING" &&
                         b.channel === "COUNTER" &&
-                        b.paymentMethod !== "VIETQR" &&
+                        !isBankTransfer(b.paymentMethod) &&
                         Number(b.total) > 0 && (
                           <button
                             disabled={busy}
@@ -1247,7 +1251,7 @@ function Manage({ run, busy, refreshCatalog }) {
           ["services", "Dịch vụ đi kèm"],
           ["batches", "Lô vé & mã vé"],
           ["vouchers", "Voucher khách hàng"],
-          ["receipts", "Đối soát VietQR"],
+          ["receipts", "Đối soát chuyển khoản"],
           ["smile", "Smile Onsen"],
           ["holidays", "Lịch lễ Tết"],
           ["users", "Người dùng"],
@@ -1509,7 +1513,10 @@ function PaymentReceipts({ run, busy }) {
   const [rows, setRows] = useState([]),
     [filter, setFilter] = useState("REVIEW");
   const load = () =>
-    run(async () => setRows(await api("/admin/payment-receipts")));
+    run(async () => {
+      const [vietqr,vietinbank]=await Promise.all([api("/admin/payment-receipts"),api("/admin/vietinbank/receipts")]);
+      setRows([...vietqr.map(r=>({...r,provider:"VietQR"})),...vietinbank.map(r=>({...r,provider:"VietinBank"}))].sort((a,b)=>Date.parse(b.receivedAt)-Date.parse(a.receivedAt)));
+    });
   useEffect(() => {
     load();
   }, []);
@@ -1517,7 +1524,11 @@ function PaymentReceipts({ run, busy }) {
     WRONG_AMOUNT: "Số tiền không khớp",
     WRONG_ACCOUNT: "Tài khoản nhận không khớp",
     NOT_CREDIT: "Giao dịch ghi nợ",
-    UNKNOWN_ORDER: "Không tìm thấy mã đơn VietQR",
+    UNCONFIRMED_CREDIT_TYPE: "Loại giao dịch chưa được cấu hình là ghi có",
+    WRONG_CURRENCY: "Tiền tệ không phải VND",
+    WRONG_PROVIDER: "Mã đối tác không khớp",
+    AMBIGUOUS_REFERENCE: "Nội dung chứa nhiều mã thanh toán",
+    UNKNOWN_ORDER: "Không tìm thấy mã thanh toán",
     INVALID_TRANSACTION_TIME: "Thời gian giao dịch không hợp lệ",
     CONTENT_MISMATCH: "Nội dung chuyển khoản không khớp",
     ALREADY_PAID: "Đơn đã được thanh toán",
@@ -1532,7 +1543,7 @@ function PaymentReceipts({ run, busy }) {
     <>
       <div className="row">
         <div>
-          <h2>Đối soát chuyển khoản VietQR</h2>
+          <h2>Đối soát chuyển khoản</h2>
           <p>
             Giao dịch không khớp được lưu để kiểm tra, không tự phát hành vé.
           </p>
@@ -1549,7 +1560,7 @@ function PaymentReceipts({ run, busy }) {
           </select>
         </label>
         <p className="muted">
-          Tối đa 200 giao dịch gần nhất. Đối chiếu ngân hàng trước khi xử lý
+          Tối đa 200 giao dịch gần nhất của mỗi nguồn. Đối chiếu ngân hàng trước khi xử lý
           hoàn tiền ngoài hệ thống.
         </p>
         <div className="tablewrap">
@@ -1558,7 +1569,7 @@ function PaymentReceipts({ run, busy }) {
               <tr>
                 <th>Thời gian nhận</th>
                 <th>Giao dịch / tham chiếu</th>
-                <th>Mã đơn VietQR</th>
+                <th>Mã thanh toán</th>
                 <th>Tài khoản</th>
                 <th>Số tiền</th>
                 <th>Kết quả</th>
@@ -1568,11 +1579,11 @@ function PaymentReceipts({ run, busy }) {
               {rows
                 .filter((r) => !filter || r.state === filter)
                 .map((r) => (
-                  <tr key={r.id}>
+                  <tr key={`${r.provider}:${r.id}`}>
                     <td>{new Date(r.receivedAt).toLocaleString("vi-VN")}</td>
                     <td>
                       {r.transactionId}
-                      <small>{r.referenceNumber}</small>
+                      <small>{r.provider} · {r.referenceNumber}</small>
                     </td>
                     <td>
                       {r.providerOrderId}
