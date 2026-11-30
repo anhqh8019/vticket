@@ -24,7 +24,7 @@ public final class VietinBankDomain {
   @Column(nullable=false,length=50) public String transId;
   @Column(nullable=false,length=50) public String msgId;
   @Column(nullable=false,length=64) public String payloadHash;
-  @Column(nullable=false,length=10000) public String requestJson;
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.NVARCHAR) @Column(nullable=false,length=10000,columnDefinition="nvarchar") public String requestJson;
   @Column(length=23) public String intentReference;
   @Column(length=36) public String bookingId;
   @Column(nullable=false,precision=18,scale=0) public BigDecimal amount;
