@@ -1,7 +1,7 @@
 import React,{useState,useEffect} from "react";
 import {api,today,labels} from "./api";
-const channelName=c=>({ONLINE:"Online",COUNTER:"Tại quầy"}[c]||c);
-const attribution=a=>({EXACT:"Đã lưu nguồn",LEGACY_SINGLE:"Vé cũ · một dòng phù hợp",UNKNOWN:"Chưa xác định",MONTHLY_PASS:"Cấp từ thẻ tháng",MISSING_TICKET:"Thiếu bản ghi vé"}[a]||a);
+const channelName=c=>({ONLINE:"Online",COUNTER:"Tại quầy",AGENCY:"Đại lý"}[c]||c);
+const attribution=a=>({EXACT:"Đã lưu nguồn",LEGACY_SINGLE:"Vé cũ · một dòng phù hợp",UNKNOWN:"Chưa xác định",MONTHLY_PASS:"Cấp từ thẻ tháng",AGENCY_PASS:"Cấp từ lô đại lý trả trước",MISSING_TICKET:"Thiếu bản ghi vé"}[a]||a);
 const date=d=>d?d.split("-").reverse().join("/"):"—";
 const time=d=>d?new Date(d).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}):"—";
 export default function BatchReport({run,busy}){
@@ -13,7 +13,7 @@ export default function BatchReport({run,busy}){
  const detailQuery=detail&&new URLSearchParams({from:detail.filter.from,to:detail.filter.to,channel:detail.filter.channel,seller:detail.filter.seller,voucher:detail.filter.voucher,allHistory:detail.filter.allHistory});
  return <div className="batch-report"><form className="panel" onSubmit={e=>{e.preventDefault();load();}}><div className="grid2">
  <label className="field">Từ ngày thanh toán<input type="date" required value={filter.from} onChange={e=>F({...filter,from:e.target.value})}/></label><label className="field">Đến ngày<input type="date" required min={filter.from} value={filter.to} onChange={e=>F({...filter,to:e.target.value})}/></label>
- <label className="field">Kênh bán<select value={filter.channel} onChange={e=>F({...filter,channel:e.target.value})}><option value="">Tất cả</option><option value="ONLINE">Online</option><option value="COUNTER">Tại quầy</option></select></label><label className="field">Tài khoản bán<input maxLength={100} value={filter.seller} onChange={e=>F({...filter,seller:e.target.value})} placeholder="Để trống: tất cả"/></label>
+ <label className="field">Kênh bán<select value={filter.channel} onChange={e=>F({...filter,channel:e.target.value})}><option value="">Tất cả</option><option value="ONLINE">Online</option><option value="COUNTER">Tại quầy</option><option value="AGENCY">Đại lý</option></select></label><label className="field">Tài khoản bán<input maxLength={100} value={filter.seller} onChange={e=>F({...filter,seller:e.target.value})} placeholder="Để trống: tất cả"/></label>
  <label className="field">Mã voucher<input maxLength={64} value={filter.voucher} onChange={e=>F({...filter,voucher:e.target.value})} placeholder="Để trống: tất cả"/></label><label className="field">Lô vé<select value={filter.batchId} onChange={e=>F({...filter,batchId:e.target.value})}><option value="">Tất cả lô</option>{report?.batches.map(b=><option value={b.id} key={b.id}>{b.code} · {b.productName}</option>)}</select></label>
  </div><div className="tabs"><button disabled={busy}>Xem báo cáo lô</button>{report&&<a className="button" href={"/api/admin/reports/batches/export?"+query}>Xuất tổng hợp CSV / Excel</a>}</div></form>
  <p>Thống kê số vé, gồm cả vé tặng và lượt cấp từ thẻ tháng. Kho là số liệu hiện tại, không thay đổi theo bộ lọc ngày/kênh/voucher. Các cột “trong kỳ” chỉ tính vé thuộc đơn đã thanh toán trong kỳ theo giờ Việt Nam. “Đã dùng” phản ánh trạng thái trên VTicket, không khẳng định lượt qua cổng Smile.</p>

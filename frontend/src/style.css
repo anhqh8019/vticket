@@ -855,3 +855,6 @@ a.button {
 .batch-report .tablewrap{overflow-x:auto;}
 .batch-report td{max-width:240px;min-width:80px;overflow-wrap:anywhere;}
 .batch-report th{min-width:80px;}
+
+.agency-page .tablewrap{overflow-x:auto;}
+.agency-page td{max-width:260px;overflow-wrap:anywhere;}

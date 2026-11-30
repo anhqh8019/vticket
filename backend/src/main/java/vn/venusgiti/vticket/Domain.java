@@ -8,7 +8,7 @@ public final class Domain {
  private Domain() {}
  public enum Kind { TICKET, SERVICE, COMBO }
  public enum StockState { AVAILABLE, RESERVED, SOLD, USED }
- public enum Channel { ONLINE, COUNTER }
+ public enum Channel { ONLINE, COUNTER, AGENCY }
  public enum Status { PENDING, PAID, CANCELLED, EXPIRED }
  @Entity(name="Product") @Table(name="products")
  public static class Product {
