@@ -98,9 +98,48 @@ class ComboPricingIntegrationTest {
   var bad=new ProductInput(combo.code.toUpperCase(Locale.ROOT),combo.name,"",Kind.COMBO,combo.price,true,Set.of(),combo.comboTicketId,10,1,null,null,BigDecimal.valueOf(-1),null,null);
   mvc.perform(put("/api/admin/products/"+combo.id).with(csrf()).with(httpBasic("admin","demo-admin-change-me")).contentType("application/json").content(mapper.writeValueAsString(bad))).andExpect(status().isBadRequest());
  }
- @Test void nullPricesFallBackAndServicesUseBase(){
+ @Test void nullPricesFallBackAndZeroIsPreservedForServicesToo(){
   combo.weekendPrice=null;combo.holidayPrice=null;assertEquals(combo.price,pricing.price(combo,"HOLIDAY"));assertEquals(combo.price,pricing.price(combo,"WEEKEND"));
-  combo.holidayPrice=BigDecimal.ZERO;assertEquals(BigDecimal.ZERO,pricing.price(combo,"HOLIDAY"));combo.kind=Kind.SERVICE;assertEquals(combo.price,pricing.price(combo,"HOLIDAY"));
+  combo.holidayPrice=BigDecimal.ZERO;assertEquals(BigDecimal.ZERO,pricing.price(combo,"HOLIDAY"));combo.kind=Kind.SERVICE;assertEquals(BigDecimal.ZERO,pricing.price(combo,"HOLIDAY"));
+ }
+ @Test void servicePricesPersistAndApplyToAdultAndChildWithoutIssuingExtraTickets()throws Exception{
+  var extra=new Product();extra.code="S-"+UUID.randomUUID().toString().substring(0,12).toUpperCase(Locale.ROOT);extra.name="Dịch vụ thêm";extra.kind=Kind.SERVICE;extra.price=BigDecimal.valueOf(50);extra=products.saveAndFlush(extra);
+  var input=new ProductInput(extra.code,extra.name,"",Kind.SERVICE,extra.price,true,Set.of(),null,null,null,BigDecimal.valueOf(70),BigDecimal.valueOf(90),BigDecimal.valueOf(20),BigDecimal.valueOf(30),BigDecimal.valueOf(40));
+  var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
+  mvc.perform(put("/api/admin/products/"+extra.id).with(csrf()).with(httpBasic("admin","demo-admin-change-me")).contentType("application/json").content(mapper.writeValueAsString(input)))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(50)).andExpect(jsonPath("$.weekendPrice").value(70)).andExpect(jsonPath("$.holidayPrice").value(90))
+   .andExpect(jsonPath("$.childPrice").value(20)).andExpect(jsonPath("$.childWeekendPrice").value(30)).andExpect(jsonPath("$.childHolidayPrice").value(40));
+  var base=products.findById(combo.comboTicketId).orElseThrow();
+  // Bundled services are already included in the ticket price.
+  base.includedServiceIds.add(extra.id);products.saveAndFlush(base);
+  Booking last=null;
+  for(var item:Map.of("2027-01-04",List.of(50,20),"2027-01-09",List.of(70,30),"2027-01-10",List.of(70,30),"2027-01-02",List.of(90,40)).entrySet()){
+   var date=LocalDate.parse(item.getKey());
+   var online=bookings.create(new OrderInput("Test",null,"",date,null,List.of(new LineInput(base.id,1),new LineInput(extra.id,2))),Channel.ONLINE,"guest");
+   assertEquals(0,online.total.compareTo(BigDecimal.valueOf(100+2*item.getValue().get(0))));
+   last=bookings.create(new OrderInput("Test",null,"",date,null,List.of(new LineInput(base.id,1),new LineInput(extra.id,2,false),new LineInput(extra.id,3,true))),Channel.COUNTER,"staff");
+   assertEquals(0,last.total.compareTo(BigDecimal.valueOf(100+2*item.getValue().get(0)+3*item.getValue().get(1))));
+   assertEquals(0,last.lines.get(1).ticketQuantity);assertEquals(0,last.lines.get(2).ticketQuantity);
+   assertEquals(0,last.lines.get(2).unitPrice.compareTo(BigDecimal.valueOf(item.getValue().get(1))));
+  }
+  var savedTotal=last.total;
+  extra=products.findById(extra.id).orElseThrow();extra.holidayPrice=BigDecimal.valueOf(999);extra.childHolidayPrice=BigDecimal.ZERO;products.saveAndFlush(extra);
+  bookings.cash(last.id,"staff");assertEquals(1,bookings.ticketList(last.id).size());
+  assertEquals(0,orders.findById(last.id).orElseThrow().total.compareTo(savedTotal));
+  var onlineChild=new OrderInput("Test",null,"",LocalDate.of(2027,1,4),null,List.of(new LineInput(base.id,1),new LineInput(extra.id,1,true)));
+  mvc.perform(post("/api/public/orders").with(csrf()).contentType("application/json").content(mapper.writeValueAsString(onlineChild))).andExpect(status().isConflict());
+ }
+ @Test void serviceChildSpecialPriceNeedsBaseAndNegativePricesAreRejected()throws Exception{
+  var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
+  var missingBase=new ProductInput("SERVICE-BAD-BASE","Dịch vụ","",Kind.SERVICE,BigDecimal.TEN,true,Set.of(),null,null,null,null,null,null,BigDecimal.ONE,null);
+  mvc.perform(post("/api/admin/products").with(csrf()).with(httpBasic("admin","demo-admin-change-me")).contentType("application/json").content(mapper.writeValueAsString(missingBase))).andExpect(status().isConflict());
+  var negative=new ProductInput("SERVICE-NEGATIVE","Dịch vụ","",Kind.SERVICE,BigDecimal.TEN,true,Set.of(),null,null,null,BigDecimal.valueOf(-1),null,null,null,null);
+  mvc.perform(post("/api/admin/products").with(csrf()).with(httpBasic("admin","demo-admin-change-me")).contentType("application/json").content(mapper.writeValueAsString(negative))).andExpect(status().isBadRequest());
+  var service=new Product();service.kind=Kind.SERVICE;service.name="Dịch vụ";service.price=BigDecimal.TEN;service.weekendPrice=BigDecimal.ONE;
+  assertEquals(service.price,pricing.price(service,"HOLIDAY"));
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->pricing.price(service,"WEEKEND",true));
+  service.childPrice=BigDecimal.valueOf(5);assertEquals(service.childPrice,pricing.price(service,"WEEKEND",true));assertEquals(service.childPrice,pricing.price(service,"HOLIDAY",true));
+  service.childHolidayPrice=BigDecimal.ZERO;assertEquals(BigDecimal.ZERO,pricing.price(service,"HOLIDAY",true));
  }
  @Test void existingOrderPriceDoesNotChangeWhenPricesOrCalendarChange(){
   var b=order(LocalDate.of(2027,1,2),Channel.COUNTER);combo.holidayPrice=BigDecimal.valueOf(999);products.saveAndFlush(combo);

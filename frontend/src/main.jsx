@@ -20,7 +20,6 @@ function Field({ label, ...props }) {
   );
 }
 function PriceDayBadge({ product, date, holidays }) {
-  if (product.kind !== "TICKET" && product.kind !== "COMBO") return null;
   const type = dayType(date, holidays);
   const specialPrice = type === "HOLIDAY" ? (product.child?product.childHolidayPrice:product.holidayPrice) : type === "WEEKEND" ? (product.child?product.childWeekendPrice:product.weekendPrice) : null;
   if (specialPrice == null) return null;
@@ -289,11 +288,11 @@ function Shop({ counter, products, run, busy, placed }) {
     return () => {active=false;};
   }, [year]);
   const [childModes, setChildModes] = useState({});
-  const isChild=p=>p.child ?? (counter && !!childModes[p.id] && p.kind!=="SERVICE");
+  const isChild=p=>p.child ?? (counter && !!childModes[p.id]);
   const key=p=>isChild(p)?`${p.id}:child`:String(p.id);
   const calendarReady=calendar?.year===year&&!calendarError;
   const effectivePrice=p=>priceForDate({...p,child:isChild(p)},date,calendarReady?calendar.days:[]);
-  const selected = products.flatMap(p => [{...p,child:false},...(counter&&p.kind!=="SERVICE"?[{...p,child:true}]:[])]).filter((p) => qty[key(p)]),
+  const selected = products.flatMap(p => [{...p,child:false},...(counter?[{...p,child:true}]:[])]).filter((p) => qty[key(p)]),
     subtotal = selected.reduce((s, p) => s + effectivePrice(p) * qty[key(p)], 0);
   const quantityErrors = selected
     .map((p) => comboQuantityError(p, qty[key(p)]))
@@ -494,7 +493,16 @@ function Shop({ counter, products, run, busy, placed }) {
                 <div className="service row" key={p.id}>
                   <div>
                     <b>{p.name}</b>
-                    <p className="muted">{money(effectivePrice(p))} / lượt</p>
+                    {counter && <label className="field">Đối tượng
+                      <select value={isChild(p)?"CHILD":"ADULT"} onChange={e=>setChildModes({...childModes,[p.id]:e.target.value==="CHILD"})}>
+                        <option value="ADULT">Người lớn</option>
+                        <option value="CHILD" disabled={p.childPrice==null}>Trẻ em{p.childPrice==null?" (chưa có giá)":""}</option>
+                      </select>
+                    </label>}
+                    <div className="price-with-day">
+                      <p className="muted">{money(effectivePrice(p))} / lượt</p>
+                      {calendarReady && <PriceDayBadge product={{...p,child:isChild(p)}} date={date} holidays={calendar.days} />}
+                    </div>
                   </div>
                   {quantity(p)}
                 </div>
@@ -543,7 +551,7 @@ function Shop({ counter, products, run, busy, placed }) {
           {selected.map((p) => (
             <div className="row summaryline" key={key(p)}>
               <span>
-                {qty[key(p)]} × {p.name}{counter ? (p.child ? " · Trẻ em" : p.kind!=="SERVICE" ? " · Người lớn" : "") : ""}
+                {qty[key(p)]} × {p.name}{counter ? (p.child ? " · Trẻ em" : " · Người lớn") : ""}
               </span>
               <b>{money(effectivePrice(p) * qty[key(p)])}</b>
             </div>
@@ -1338,7 +1346,7 @@ function Manage({ run, busy, refreshCatalog }) {
                       <td>{labels[p.kind]}</td>
                       <td>
                         {money(p.price)}
-                        {p.kind !== "SERVICE" && <><small>{p.kind === "COMBO" ? "/ combo · Ngày thường" : "/ vé · Ngày thường"}</small><small>Cuối tuần: {money(p.weekendPrice ?? p.price)}</small><small>Lễ Tết: {money(p.holidayPrice ?? p.price)}</small></>}
+                        <><small>{p.kind === "COMBO" ? "/ combo · Ngày thường" : p.kind === "SERVICE" ? "/ lượt · Ngày thường" : "/ vé · Ngày thường"}</small><small>Cuối tuần: {money(p.weekendPrice ?? p.price)}</small><small>Lễ Tết: {money(p.holidayPrice ?? p.price)}</small></>
                       </td>
                       {tab === "combos" && (
                         <td>
@@ -2241,11 +2249,11 @@ function ProductForm({ product, products, busy, close, save, catalogType }) {
           detailContent: kind !== "SERVICE" ? detailText : undefined,
           detailImagesData: kind !== "SERVICE" ? imageData : undefined,
           price: Number(f.get("price")),
-          childPrice: kind !== "SERVICE" && f.get("childPrice") !== "" ? Number(f.get("childPrice")) : null,
-          childWeekendPrice: kind !== "SERVICE" && f.get("childWeekendPrice") !== "" ? Number(f.get("childWeekendPrice")) : null,
-          childHolidayPrice: kind !== "SERVICE" && f.get("childHolidayPrice") !== "" ? Number(f.get("childHolidayPrice")) : null,
-          weekendPrice: kind !== "SERVICE" && f.get("weekendPrice") !== "" ? Number(f.get("weekendPrice")) : null,
-          holidayPrice: kind !== "SERVICE" && f.get("holidayPrice") !== "" ? Number(f.get("holidayPrice")) : null,
+          childPrice: f.get("childPrice") !== "" ? Number(f.get("childPrice")) : null,
+          childWeekendPrice: f.get("childWeekendPrice") !== "" ? Number(f.get("childWeekendPrice")) : null,
+          childHolidayPrice: f.get("childHolidayPrice") !== "" ? Number(f.get("childHolidayPrice")) : null,
+          weekendPrice: f.get("weekendPrice") !== "" ? Number(f.get("weekendPrice")) : null,
+          holidayPrice: f.get("holidayPrice") !== "" ? Number(f.get("holidayPrice")) : null,
           kind,
           active: f.get("active") === "on",
           includedServiceIds: kind === "SERVICE" ? [] : ids,
@@ -2305,7 +2313,7 @@ function ProductForm({ product, products, busy, close, save, catalogType }) {
           label={
             kind === "COMBO"
               ? "Đơn giá ngày thường / một vé mua (VND)"
-              : kind === "TICKET" ? "Đơn giá ngày thường (VND)" : "Giá bán (VND)"
+              : "Đơn giá ngày thường (VND)"
           }
           type="number"
           name="price"
@@ -2316,7 +2324,7 @@ function ProductForm({ product, products, busy, close, save, catalogType }) {
           required
         />
       </div>
-      {kind !== "SERVICE" && <>
+      <>
         <div className="two-col">
           <Field label={kind === "COMBO" ? "Đơn giá cuối tuần / một vé mua (VND)" : "Đơn giá cuối tuần (VND)"} name="weekendPrice" type="number" min="0" max="1000000000" step="1" defaultValue={product?.weekendPrice ?? ""} placeholder="Để trống: dùng giá ngày thường" />
           <Field label={kind === "COMBO" ? "Đơn giá lễ Tết / một vé mua (VND)" : "Đơn giá lễ Tết (VND)"} name="holidayPrice" type="number" min="0" max="1000000000" step="1" defaultValue={product?.holidayPrice ?? ""} placeholder="Để trống: dùng giá ngày thường" />
@@ -2328,7 +2336,7 @@ function ProductForm({ product, products, busy, close, save, catalogType }) {
           <Field label="Giá trẻ em lễ Tết (VND)" name="childHolidayPrice" type="number" min="0" max="1000000000" step="1" defaultValue={product?.childHolidayPrice ?? ""} placeholder="Để trống: dùng giá trẻ em ngày thường" />
         </div>
         <p className="muted">Cuối tuần: thứ Bảy, Chủ nhật. Lễ Tết ưu tiên theo lịch đã cấu hình trong mục Lịch lễ Tết. Giá tính theo ngày sử dụng.{kind === "COMBO" ? " Vé tặng không tính tiền." : ""}</p>
-      </>}
+      </>
       {kind === "COMBO" && (
         <>
           <label className="field">

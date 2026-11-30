@@ -4,7 +4,6 @@ export function dayType(date, holidays = []) {
   return day === 0 || day === 6 ? 'WEEKEND' : 'WEEKDAY';
 }
 export function priceForDate(product, date, holidays = []) {
-  if (product.kind !== 'COMBO' && product.kind !== 'TICKET') return Number(product.price);
   const type = dayType(date, holidays);
   if (product.child) {
     if (product.childPrice == null) return null;
