@@ -35,7 +35,7 @@ class AgencyIntegrationTest {
   var order=bookings.findById(first.bookingId()).orElseThrow();assertEquals(Status.PAID,order.status);assertEquals(Channel.AGENCY,order.channel);assertEquals("AGENCY_PASS",order.paymentMethod);assertEquals(0,order.total.signum());assertEquals(day,order.visitDate);
   var issued=tickets.findByBookingId(first.bookingId());assertEquals(2,issued.size());assertTrue(issued.stream().allMatch(t->t.batchCode.equals(lot.code())&&t.bookingLineId!=null));assertTrue(pdf.generate(first.accessToken()).length>1000);
   sales.checkIn(issued.getFirst().qrToken,staff);assertThrows(org.springframework.web.server.ResponseStatusException.class,()->sales.checkIn(issued.getFirst().qrToken,staff));
-  var prepaid=business.report(day,day,"AGENCY",admin,"");assertEquals(1,prepaid.totals().orders());assertEquals(0,BigDecimal.valueOf(1000).compareTo(prepaid.totals().revenue()));assertEquals(0,business.report(day,day,"AGENCY",staff,"").totals().orders());
+  var prepaid=business.report(day,day,"AGENCY",admin);assertEquals(1,prepaid.totals().orders());assertEquals(0,BigDecimal.valueOf(1000).compareTo(prepaid.totals().revenue()));assertEquals(0,business.report(day,day,"AGENCY",staff).totals().orders());
   var report=agency.report(day,day,lot.batchId(),0);assertEquals(2,report.periodTickets());assertEquals(1,report.periodIssues());assertEquals(1,report.issues().size());assertTrue(agency.csv(day,day,lot.batchId()).contains(lot.code()));assertTrue(batchReports.tickets(lot.batchId(),day,day,"AGENCY",staff,"",0).tickets().stream().allMatch(t->t.attribution().equals("AGENCY_PASS")));
  }
  @Test void quantitiesDatesPauseAndIdempotencyFingerprintAreEnforced(){
