@@ -205,7 +205,7 @@ quản trị viên hoạt động. Thao tác quản lý được ghi nhật ký,
 Trong Tạo/Sửa combo, cấu hình giá ngày thường, cuối tuần và lễ Tết **trên một vé
 mua**. Thứ Bảy/Chủ nhật là cuối tuần; ngày có trong lịch lễ ưu tiên giá lễ Tết.
 Giá đặc biệt để trống dùng giá ngày thường; giá bằng 0 được giữ đúng là 0.
-Loại vé lẻ cũng hỗ trợ giá cuối tuần/lễ Tết riêng; dịch vụ giữ giá cố định. Số vé tặng không tính tiền.
+Loại vé lẻ và dịch vụ mua thêm cũng hỗ trợ giá cuối tuần/lễ Tết riêng. Số vé tặng không tính tiền.
 
 Quản trị → **Lịch lễ Tết** cho phép chọn năm, thêm/sửa/bỏ ngày và lưu lịch năm đó.
 V10 nạp đúng 20 ngày năm 2027 do khách hàng cung cấp: 01–03/01, 07–10/02,
@@ -225,14 +225,14 @@ và frontend. Vé cũ chưa có giá đặc biệt tiếp tục dùng giá ngày
 
 ### Giá trẻ em tại quầy (V11)
 
-Tạo/Sửa loại vé hoặc combo có ba giá trẻ em: ngày thường, cuối tuần, lễ Tết.
+Tạo/Sửa loại vé, combo hoặc dịch vụ có ba giá trẻ em: ngày thường, cuối tuần, lễ Tết.
 Giá trẻ em ngày thường để trống nghĩa là chưa bán mức giá trẻ em. Giá trẻ em
 cuối tuần/lễ để trống dùng **giá trẻ em ngày thường**, không dùng giá người lớn.
 Quy tắc ngày sử dụng, ưu tiên lễ Tết và vé tặng giữ nguyên.
 
 Chỉ màn hình Bán tại quầy có chọn Người lớn/Trẻ em theo từng sản phẩm. Số lượng
 mỗi nhóm được giữ riêng khi chuyển lựa chọn, cho phép cùng một đơn có cả hai
-nhóm của cùng loại vé/combo. Combo mỗi nhóm vẫn phải đủ bội số. Khách online
+nhóm của cùng loại vé/combo/dịch vụ. Combo mỗi nhóm vẫn phải đủ bội số. Khách online
 không có lựa chọn và API public từ chối `child=true`, kể cả tự sửa request.
 Đơn lưu nhóm giá/đơn giá; PDF đánh dấu vé trẻ em, giá cũ không bị đổi sau khi
 sửa bảng giá. Cập nhật backend/frontend và chạy migration tự động V11.
@@ -241,6 +241,16 @@ sửa bảng giá. Cập nhật backend/frontend và chạy migration tự độ
 lô đã cấu hình. Không tự sửa `TicketOnsen.IsChild` hoặc mã loại vé Smile khi chọn
 giá trẻ em. Nếu Smile yêu cầu lô/mã riêng cho trẻ em, cần thiết lập luồng ánh xạ
 kho riêng trước khi dùng nhóm giá này cho loại vé đó.
+
+### Giá dịch vụ theo lịch và trẻ em
+
+Trong Quản trị → Dịch vụ → Tạo/Sửa, thiết lập đủ sáu mức giá người lớn/trẻ em
+cho ngày thường, cuối tuần và lễ Tết. Dịch vụ dùng chung lịch lễ, quy tắc để trống
+và giới hạn giá như vé/combo. Dịch vụ đã có tiếp tục dùng giá hiện tại cho đến
+khi nhập mức giá riêng. Giá trẻ em chỉ có tại quầy; mỗi nhóm có số lượng riêng.
+Dịch vụ đã bao gồm trong vé/combo không tính thêm tiền; chỉ dịch vụ mua thêm
+mới có dòng tính tiền riêng. Dịch vụ không cấp thêm mã vé từ kho.
+Cập nhật cả backend và frontend; không cần migration mới cho phần này.
 
 ### Popup chi tiết vé/combo (V12)
 
