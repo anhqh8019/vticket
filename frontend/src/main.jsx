@@ -10,6 +10,7 @@ import { createQrAutoSubmit } from "./qr-auto-submit.js";
 import Monthly, { MonthlyCard } from "./monthly.jsx";
 import BusinessReport from "./business-report.jsx";
 import Agency from "./agency.jsx";
+import RefreshButton, { RefreshIcon } from "./refresh-button.jsx";
 function Field({ label, ...props }) {
   return (
     <label className="field">
@@ -997,7 +998,7 @@ function CheckIn({ run, busy, open }) {
           <button type="button" disabled={busy} className="secondary scan-reset" title="Xóa mã để kiểm tra vé khác" aria-label="Xóa mã để kiểm tra vé khác" onClick={()=>{
             autoRef.current.cancel();tokenRef.current="";lastCompleted.current=null;T("");R(null);inputRef.current?.focus();
           }}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 15.4-6.4L21 7"/><path d="M21 3v4h-4"/><path d="M21 13a9 9 0 0 1-15.4 6.4L3 17"/><path d="M3 21v-4h4"/></svg>
+            <RefreshIcon/>
           </button>
         </div>
         <p className="muted">Quét xong mã QR, hệ thống tự kiểm tra. Bạn vẫn có thể nhấn Enter hoặc nút bên dưới khi nhập mã thủ công.</p>
@@ -1027,9 +1028,7 @@ function Orders({ run, busy, open }) {
     <>
       <div className="row">
         <h1>Đơn hàng & doanh thu</h1>
-        <button className="secondary" onClick={load}>
-          Làm mới
-        </button>
+        <RefreshButton onClick={load} disabled={busy}/>
       </div>
       <div className="stats">
         {[
@@ -1384,7 +1383,7 @@ function Manage({ run, busy, refreshCatalog }) {
       {tab === "batches" && (
         <BatchManager products={products} run={run} busy={busy} />
       )}
-      {tab === "receipts" && <PaymentReceipts run={run} />}
+      {tab === "receipts" && <PaymentReceipts run={run} busy={busy} />}
       {tab === "smile" && <SmilePanel run={run} busy={busy} />}
       {tab === "vouchers" && (
         <>
@@ -1498,7 +1497,7 @@ function Manage({ run, busy, refreshCatalog }) {
   );
 }
 
-function PaymentReceipts({ run }) {
+function PaymentReceipts({ run, busy }) {
   const [rows, setRows] = useState([]),
     [filter, setFilter] = useState("REVIEW");
   const load = () =>
@@ -1530,9 +1529,7 @@ function PaymentReceipts({ run }) {
             Giao dịch không khớp được lưu để kiểm tra, không tự phát hành vé.
           </p>
         </div>
-        <button className="secondary" onClick={load}>
-          Làm mới
-        </button>
+        <RefreshButton onClick={load} disabled={busy}/>
       </div>
       <div className="panel">
         <label className="field">
@@ -1649,15 +1646,12 @@ function BatchManager({ products, run, busy }) {
           <p>Mỗi mã tương ứng một vé vào cổng. Dịch vụ không quản lý lô.</p>
         </div>
         <div className="tabs">
-          <button
-            className="secondary"
+          <RefreshButton disabled={busy}
             onClick={() => {
               load();
               if (codes) view(codes.batch.id, state, codes.page);
             }}
-          >
-            Làm mới
-          </button>
+          />
           <button onClick={() => setShow(!show)}>+ Tạo lô vé</button>
         </div>
       </div>
@@ -2540,9 +2534,7 @@ function SmilePanel({ run, busy }) {
             bán/soát/hủy bên Smile.
           </p>
         </div>
-        <button className="secondary" onClick={load} disabled={busy}>
-          Làm mới
-        </button>
+        <RefreshButton onClick={load} disabled={busy}/>
       </div>
       <div className="panel">
         <p>

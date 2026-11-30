@@ -858,3 +858,5 @@ a.button {
 
 .agency-page .tablewrap{overflow-x:auto;}
 .agency-page td{max-width:260px;overflow-wrap:anywhere;}
+
+button.refresh-button{width:42px;height:42px;flex:0 0 42px;padding:0;display:inline-grid;place-items:center;}
