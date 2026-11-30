@@ -25,6 +25,7 @@ public class VietQrPaymentService {
   Booking known=service.getPublic(token);
   Claim claim=tx.execute(status->{
    Booking b=bookings.lockId(known.id).orElseThrow();BookingService.require(b.status==Status.PENDING&&clock.instant().isBefore(b.expiresAt),"Đơn không còn thời gian thanh toán");BookingService.require(b.total.signum()>0,"Đơn 0 đồng không cần chuyển khoản");
+   BookingService.require(!"VIETINBANK".equals(b.paymentMethod),"Đơn đã chọn VietinBank. Hủy và tạo lại nếu cần đổi.");
    if(!properties.ready())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Chưa cấu hình đầy đủ VietQR. Vui lòng liên hệ quầy.");
    var existing=intents.findByBookingId(b.id).orElse(null);
    if(existing!=null&&(existing.state==IntentState.READY||existing.state==IntentState.CREATING&&existing.attemptStartedAt.plusSeconds(60).isAfter(clock.instant())))return new Claim(existing,false);

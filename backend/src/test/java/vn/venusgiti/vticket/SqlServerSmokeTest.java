@@ -55,6 +55,20 @@ class SqlServerSmokeTest {
   var request=new VietQrCallbackController.SyncRequest(intent.bankAccount,b.total,"C",intent.content,"sql-"+UUID.randomUUID(),System.currentTimeMillis(),"ref-"+UUID.randomUUID(),intent.id,null,null,null,null,null);
   var first=payments.callback(request);var duplicate=payments.callback(request);assertEquals(ReceiptState.APPLIED,first.state);assertEquals(first.id,duplicate.id);assertEquals(2,service.ticketList(b.id).size());assertTrue(pdf.generate(b.accessToken).length>1000);
  }
+ @Autowired VietinBankReceipts vietinbankReceipts;
+ @Autowired VietinBankIntents vietinbankIntents;
+ @Test void vietinbankTablesAndSettlementWorkOnSqlServer(){
+  var p=new Product();p.code="VTB-"+UUID.randomUUID().toString().substring(0,20);p.name="VietinBank SQL";p.kind=Kind.TICKET;p.price=BigDecimal.valueOf(100000);products.saveAndFlush(p);
+  var d=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));inventory.createBatch(new BatchInput("VTB-"+UUID.randomUUID().toString().substring(0,12).toUpperCase(Locale.ROOT),p.id,3,d,d.plusYears(1)),"test");
+  var b=service.create(new OrderInput("Khách SQL",null,"",d,null,List.of(new LineInput(p.id,1))),Channel.ONLINE,"test");
+  var props=VietinBankTestKeys.properties();var bank=new VietinBankService(bookings,service,vietinbankIntents,vietinbankReceipts,callbackLocks,props,java.time.Clock.systemUTC());
+  var tx=new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+  var view=tx.execute(status->bank.initiate(b.accessToken));
+  var input=new VietinBankController.NotifyRequest("sql-"+UUID.randomUUID(),"9111","sql-"+UUID.randomUUID(),LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")),"C",null,null,null,null,null,props.receivingAccount(),null,null,null,"100000",null,view.content(),"VND","service-test-after-verified");
+  assertEquals("00",tx.execute(status->bank.receive(input)));assertEquals("00",tx.execute(status->bank.receive(input)));
+  assertEquals("VIETINBANK",bookings.findById(b.id).orElseThrow().paymentMethod);assertEquals(1,service.ticketList(b.id).size());assertEquals("APPLIED",vietinbankReceipts.findByProviderIdAndTransId("9111",input.transId()).orElseThrow().state);
+ }
+ @Autowired CallbackLocks callbackLocks;
  @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager; @Autowired Bookings bookings;
  private void selectVietQr(String id){new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status->bookings.lockId(id).orElseThrow().paymentMethod="VIETQR");}
 

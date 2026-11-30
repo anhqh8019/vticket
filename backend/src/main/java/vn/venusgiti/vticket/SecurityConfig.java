@@ -9,11 +9,11 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import java.time.Clock;
 import org.springframework.core.annotation.Order;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-@Configuration @EnableConfigurationProperties({VietQrProperties.class,SmileProperties.class,TicketEmailProperties.class})
+@Configuration @EnableConfigurationProperties({VietQrProperties.class,SmileProperties.class,TicketEmailProperties.class,VietinBankProperties.class})
 public class SecurityConfig {
  @Bean Clock clock() { return Clock.systemUTC(); }
  @Bean org.springframework.boot.ApplicationRunner initialAccounts(UserAccountService users,@Value("${app.admin-user}") String admin,@Value("${app.admin-password}") String password,@Value("${app.staff-user}") String staff,@Value("${app.staff-password}") String staffPassword){return args->users.bootstrap(admin,password,staff,staffPassword);}
- @Bean @Order(1) SecurityFilterChain callbacks(HttpSecurity http) throws Exception {return http.securityMatcher("/vietqr/**","/api/vietqr/**","/api-vietqr-callback/**").csrf(c->c.disable()).authorizeHttpRequests(a->a.anyRequest().permitAll()).sessionManagement(s->s.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS)).build();}
+ @Bean @Order(1) SecurityFilterChain callbacks(HttpSecurity http) throws Exception {return http.securityMatcher("/vietqr/**","/api/vietqr/**","/api-vietqr-callback/**","/api/vietinbank/notify-bill","/partner-server/api/v1/notify-bill").csrf(c->c.disable()).authorizeHttpRequests(a->a.anyRequest().permitAll()).sessionManagement(s->s.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS)).build();}
  @Bean org.springframework.security.authentication.AuthenticationManager authenticationManager(org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration configuration) throws Exception {return configuration.getAuthenticationManager();}
  @Bean org.springframework.security.web.context.SecurityContextRepository staffContexts(){return new org.springframework.security.web.context.HttpSessionSecurityContextRepository();}
  @Bean org.springframework.security.web.csrf.CsrfTokenRepository staffCsrf(){return CookieCsrfTokenRepository.withHttpOnlyFalse();}

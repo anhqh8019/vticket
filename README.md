@@ -355,3 +355,7 @@ Lễ tân chọn đại lý/lô, số khách (1–1.000/lần), tên đoàn/ghi 
 Đơn cấp vé ngày là PAID, channel AGENCY, total=0, paymentMethod AGENCY_PASS; vé/QR/PDF/ZIP/check-in dùng luồng sẵn có. VTicket chỉ check-in đúng ngày cấp và một lần. Quy trình vận hành: quét **Kiểm soát vé** VTicket trước khi qua Smile. Các mã trên Smile vẫn có thời hạn của lô theo cơ chế đồng bộ hiện tại; chức năng này không ghi đè FromDate/ToDate của vé Smile khi cấp lượt.
 
 Đơn ghi nhận khoản trả trước dùng AGENCY_PREPAID và kênh AGENCY; báo cáo doanh thu tính đơn này một lần và loại đơn AGENCY_PASS khỏi số đơn bán/doanh thu. Báo cáo lô hiển thị toàn bộ số lượng, đã cấp, còn lại, ngày hết hạn/trạng thái và lịch sử từng lần cấp (ngày giờ Việt Nam, số vé, lễ tân, khách/đoàn, ghi chú), lọc kỳ/lô, phân trang 100 lần cấp, CSV đầy đủ. Tổng kho là hiện tại, lịch sử theo kỳ đã chọn. Vé đã cấp tính là đã xuất kể cả chưa check-in; không cộng lại vào tồn.
+
+### Thanh toán VietinBank
+
+Hỗ trợ QR chuyển khoản tự tạo và thông báo tiền vào RSA-SHA256 theo mục 2.2.1 notify-bill 1200/1210. Xem [cấu hình, API và quy trình UAT](docs/VIETINBANK.md). Mặc định tắt; cần thông tin tài khoản/providerId và trao đổi khóa với ngân hàng.
