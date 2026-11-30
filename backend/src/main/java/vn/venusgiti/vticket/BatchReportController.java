@@ -29,7 +29,7 @@ public class BatchReportController {
  private record Query(String cte,List<Object> args){}
  private Query query(Filter f){
   if(!f.allHistory&&(f.from.isAfter(f.to)||ChronoUnit.DAYS.between(f.from,f.to)>366))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chọn kỳ tối đa 367 ngày, ngày bắt đầu không sau ngày kết thúc");
-  if(!f.channel.isEmpty()&&!Set.of("ONLINE","COUNTER").contains(f.channel))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Kênh bán không hợp lệ");
+  if(!f.channel.isEmpty()&&!Set.of("ONLINE","COUNTER","AGENCY").contains(f.channel))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Kênh bán không hợp lệ");
   if(f.seller.length()>100||f.voucher.length()>64||f.batchId.length()>36)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Bộ lọc quá dài");
   var args=new ArrayList<Object>();
   if(f.allHistory&&f.batchId.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Chọn một lô để xem toàn bộ lịch sử");
@@ -48,9 +48,9 @@ public class BatchReportController {
    ), facts AS (
     SELECT bt.id AS batch_id,bt.code AS batch_code,COALESCE(t.ticket_code,s.code) AS ticket_code,COALESCE(t.smile_serial,s.smile_serial) AS smile_serial,COALESCE(t.smile_barcode,s.smile_barcode) AS smile_barcode,COALESCE(b.id,s.sold_order_id) AS order_id,b.paid_at,COALESCE(t.visit_date,b.visit_date) AS visit_date,
      s.sold_at,b.status AS order_status,CASE WHEN t.id IS NULL THEN 0 ELSE 1 END AS has_ticket,
-     CASE WHEN t.id IS NULL THEN N'Thiếu bản ghi vé' WHEN b.payment_method='MONTHLY_PASS' THEN N'Thẻ tháng'
+     CASE WHEN t.id IS NULL THEN N'Thiếu bản ghi vé' WHEN b.payment_method='AGENCY_PASS' THEN N'Đại lý trả trước' WHEN b.payment_method='MONTHLY_PASS' THEN N'Thẻ tháng'
       WHEN l.kind='COMBO' THEN CONCAT('Combo: ',l.name,' [#',CAST(l.product_id AS VARCHAR(30)),']') WHEN l.kind='TICKET' THEN CONCAT(N'Vé lẻ: ',l.name,' [#',CAST(l.product_id AS VARCHAR(30)),']') ELSE N'Chưa xác định dòng bán' END AS origin,
-     CASE WHEN t.id IS NULL THEN 'MISSING_TICKET' WHEN b.payment_method='MONTHLY_PASS' THEN 'MONTHLY_PASS' WHEN l.id IS NULL THEN 'UNKNOWN' WHEN t.booking_line_id IS NOT NULL THEN 'EXACT' ELSE 'LEGACY_SINGLE' END AS attribution,
+     CASE WHEN t.id IS NULL THEN 'MISSING_TICKET' WHEN b.payment_method='AGENCY_PASS' THEN 'AGENCY_PASS' WHEN b.payment_method='MONTHLY_PASS' THEN 'MONTHLY_PASS' WHEN l.id IS NULL THEN 'UNKNOWN' WHEN t.booking_line_id IS NOT NULL THEN 'EXACT' ELSE 'LEGACY_SINGLE' END AS attribution,
      CASE WHEN l.kind='COMBO' AND (b.payment_method IS NULL OR b.payment_method<>'MONTHLY_PASS') THEN 1 ELSE 0 END AS is_combo,
      CASE WHEN b.payment_method='MONTHLY_PASS' THEN 1 ELSE 0 END AS is_monthly,
      COALESCE(b.voucher_code,'') AS voucher,b.discount_percent,b.channel,COALESCE(b.sold_by,'') AS seller,t.child,t.checked_in_at

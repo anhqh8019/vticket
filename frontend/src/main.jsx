@@ -9,6 +9,7 @@ import "./style.css";
 import { createQrAutoSubmit } from "./qr-auto-submit.js";
 import Monthly, { MonthlyCard } from "./monthly.jsx";
 import BusinessReport from "./business-report.jsx";
+import Agency from "./agency.jsx";
 function Field({ label, ...props }) {
   return (
     <label className="field">
@@ -156,6 +157,7 @@ function App() {
             <>
               <button onClick={() => go("counter")}>Bán tại quầy</button>
               <button onClick={() => go("monthly")}>Vé tháng</button>
+              <button onClick={() => go("agency")}>Đại lý</button>
               <button onClick={() => go("checkin")}>Kiểm soát vé</button>
               <button onClick={() => go("orders")}>Đơn hàng</button>
               {admin && <button onClick={() => go("reports")}>Báo cáo</button>}
@@ -252,6 +254,7 @@ function App() {
             }
           />
         )}
+        {page === "agency" && user && <Agency products={products} admin={admin} run={run} busy={busy} open={open} />}
         {page === "monthly" && user && <Monthly products={products} admin={admin} run={run} busy={busy} open={open} />}
         {page === "checkin" && user && <CheckIn run={run} busy={busy} open={open} />}
         {page === "orders" && user && (
@@ -644,7 +647,7 @@ function OrderView({ d, config, run, busy, refresh, staff, onUpdated }) {
               <br />
               Ngày sử dụng: <b>{b.visitDate}</b>
               <br />
-              {b.channel === "COUNTER" ? "Mua tại quầy" : "Mua online"}
+              {b.channel === "AGENCY" ? "Vé đại lý trả trước" : b.channel === "COUNTER" ? "Mua tại quầy" : "Mua online"}
             </p>
             <div className="tablewrap">
               <table>
@@ -946,7 +949,7 @@ function OrderView({ d, config, run, busy, refresh, staff, onUpdated }) {
           {b.status === "PAID" && (
             <p className="success">
               Đã thanh toán ·{" "}
-              {b.paymentMethod === "CASH"
+              {b.paymentMethod === "AGENCY_PASS" ? "Đại lý đã thanh toán trước · Không thu thêm tiền vé" : b.paymentMethod === "AGENCY_PREPAID" ? "Thanh toán trước lô đại lý" : b.paymentMethod === "CASH"
                 ? "Tiền mặt"
                 : b.paymentMethod === "VIETQR"
                   ? "Chuyển khoản VietQR"
@@ -1082,7 +1085,7 @@ function Orders({ run, busy, open }) {
                       </small>
                     </td>
                     <td>{b.visitDate}</td>
-                    <td>{b.channel === "ONLINE" ? "Online" : "Tại quầy"}</td>
+                    <td>{b.channel === "AGENCY" ? "Đại lý" : b.channel === "ONLINE" ? "Online" : "Tại quầy"}</td>
                     <td>{money(b.total)}</td>
                     <td>
                       <span className={"badge " + b.status}>

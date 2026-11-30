@@ -66,6 +66,15 @@ public class InventoryService {
    for(var s:available){s.state=StockState.RESERVED;s.reservedOrderId=b.id;s.reservedUntil=b.expiresAt;}
   }
  }
+ public void reserveAgency(Booking b,String batchId){
+  lockBooking(b);var batch=batches.findById(batchId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
+  require(batch.active&&!b.visitDate.isBefore(batch.validFrom)&&!b.visitDate.isAfter(batch.validUntil),"Lô đại lý chưa hiệu lực, đã hết hạn hoặc đang tạm dừng");
+  require(!smile.enabled()||"SYNCED".equals(batch.smileSyncState),"Lô đại lý chưa đồng bộ thành công sang Smile");
+  require(b.lines.size()==1&&Objects.equals(ticketProduct(b.lines.getFirst()),batch.productId),"Loại vé không khớp lô đại lý");
+  int count=ticketCount(b.lines.getFirst());require(count>0&&count<=1000,"Mỗi lần cấp từ 1 đến 1.000 vé");
+  var rows=stock.agencyAvailable(batchId,PageRequest.of(0,count));require(rows.size()==count,"Lô đại lý không đủ vé còn lại");
+  for(var row:rows){row.state=StockState.RESERVED;row.reservedOrderId=b.id;row.reservedUntil=b.expiresAt;}
+ }
  public void release(Booking b){for(var s:stock.reserved(b.id))reset(s);}
  private Long ticketProduct(BookingLine l){return l.ticketProductId==null?l.productId:l.ticketProductId;}
  private int ticketCount(BookingLine l){return l.ticketQuantity==null?l.quantity:l.ticketQuantity;}
